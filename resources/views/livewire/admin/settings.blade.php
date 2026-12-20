@@ -132,7 +132,7 @@ new class extends Component {
 }; ?>
 
 <div dir="rtl" class="admin-page">
-    <header class="admin-header"><a wire:navigate class="brand-mark" href="{{ route('home') }}"><span class="brand-seal">D</span><span><strong>Don Perfumes</strong><small>لوحة الإدارة</small></span></a>@include('partials.admin-nav')</header>
+    @include('partials.admin-header')
     <main class="admin-content"><div class="admin-title"><div><span class="eyebrow">إعداد المتجر</span><h1>إعدادات المتجر</h1></div></div>
         <form wire:submit="save"><div class="settings-grid">
             <section class="admin-card"><h2>هوية المتجر</h2><p class="settings-help">تظهر هذه البيانات في واجهة المتجر ووسائل التواصل.</p><label>اسم العلامة<input wire:model="brandName">@error('brandName')<small>{{ $message }}</small>@enderror</label><label>هاتف التواصل<input wire:model="contactPhone"></label><label>واتساب<input wire:model="whatsapp" inputmode="tel">@error('whatsapp')<small>{{ $message }}</small>@enderror</label><label>رمز العملة<input wire:model="currency"></label><label>رمز العملة الدولي<select wire:model="currencyCode"><option value="EGP">EGP</option><option value="USD">USD</option><option value="SAR">SAR</option><option value="AED">AED</option><option value="KWD">KWD</option></select></label><label class="upload-label">الشعار<input type="file" wire:model="logo" accept="image/jpeg,image/png,image/webp">@if ($logo)<img class="upload-preview" src="{{ $logo->temporaryUrl() }}" alt="معاينة الشعار">@elseif ($currentLogo)<img class="upload-preview" src="{{ Storage::disk('public')->url($currentLogo) }}" alt="الشعار الحالي">@endif</label></section>

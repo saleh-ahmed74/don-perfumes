@@ -134,6 +134,24 @@ class DemoCatalogSeeder extends Seeder
                     'sort_order' => $productOrder,
                 ]);
 
+                $imageCount = match ($productOrder) {
+                    0 => 3,
+                    2 => 2,
+                    default => 1,
+                };
+
+                for ($imageOrder = 0; $imageOrder < $imageCount; $imageOrder++) {
+                    $galleryImagePath = $imageOrder === 0
+                        ? $imagePath
+                        : $this->writeDemoImage($productSlug.'-view-'.$imageOrder, $productNameEn, $categoryOrder, $productOrder, $imageOrder);
+
+                    $product->images()->updateOrCreate(['path' => $galleryImagePath], [
+                        'alt_ar' => $productNameAr.' — صورة '.($imageOrder + 1),
+                        'alt_en' => $productNameEn.' — image '.($imageOrder + 1),
+                        'sort_order' => $imageOrder,
+                    ]);
+                }
+
                 foreach ([
                     ['6 مل', '6 ml', 6, $basePrice, 1],
                     ['12 مل', '12 ml', 12, (int) round($basePrice * 1.7), 2],
@@ -161,7 +179,7 @@ class DemoCatalogSeeder extends Seeder
         }
     }
 
-    private function writeDemoImage(string $slug, string $name, int $categoryOrder, int $productOrder): string
+    private function writeDemoImage(string $slug, string $name, int $categoryOrder, int $productOrder, int $visualVariation = 0): string
     {
         $path = 'demo-catalog/'.$slug.'.svg';
         if (Storage::disk('public')->exists($path)) {
@@ -174,9 +192,10 @@ class DemoCatalogSeeder extends Seeder
             ['#4b392c', '#c3a36a'], ['#375c68', '#d2e4de'], ['#572e20', '#c28d42'],
             ['#71364e', '#e0a9ba'],
         ];
-        [$deep, $gold] = $palettes[$categoryOrder % count($palettes)];
+        [$deep, $gold] = $palettes[($categoryOrder + $visualVariation * 3) % count($palettes)];
         $name = htmlspecialchars($name, ENT_QUOTES | ENT_XML1, 'UTF-8');
         $productLabel = $productOrder + 1;
+        $viewLabel = $visualVariation + 1;
         $image = <<<SVG
             <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 800" role="img" aria-label="{$name}">
               <defs>
@@ -199,7 +218,7 @@ class DemoCatalogSeeder extends Seeder
               <text x="400" y="493" text-anchor="middle" fill="#fff" font-family="Georgia,serif" font-size="31" letter-spacing="3">DON</text>
               <text x="400" y="535" text-anchor="middle" fill="#f4dfad" font-family="Arial,sans-serif" font-size="15" letter-spacing="5">PERFUMES</text>
               <text x="400" y="579" text-anchor="middle" fill="#fff" font-family="Arial,sans-serif" font-size="18">{$name}</text>
-              <text x="400" y="745" text-anchor="middle" fill="#fff" fill-opacity=".76" font-family="Arial,sans-serif" font-size="16" letter-spacing="4">SAMPLE PRODUCT {$productLabel}</text>
+              <text x="400" y="745" text-anchor="middle" fill="#fff" fill-opacity=".76" font-family="Arial,sans-serif" font-size="16" letter-spacing="4">SAMPLE PRODUCT {$productLabel} VIEW {$viewLabel}</text>
             </svg>
             SVG;
 

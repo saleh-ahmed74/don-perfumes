@@ -33,7 +33,7 @@ new class extends Component {
 }; ?>
 
 <div dir="rtl" class="admin-page">
-    <header class="admin-header"><a wire:navigate class="brand-mark" href="{{ route('admin.dashboard') }}"><span class="brand-seal">D</span><span><strong>Don Perfumes</strong><small>لوحة الإدارة</small></span></a>@include('partials.admin-nav')</header>
+    @include('partials.admin-header')
     <main class="admin-content"><div class="admin-title"><div><span class="eyebrow">متابعة التغييرات</span><h1>سجل التدقيق</h1></div></div>
         <section class="admin-card"><label class="search-field">بحث عن الإجراء أو الموظف<input wire:model.live.debounce.300ms="search" placeholder="اسم الموظف، نوع السجل، أو الإجراء"></label>
             <div class="admin-table-wrap"><table><thead><tr><th>التاريخ</th><th>الموظف</th><th>الإجراء</th><th>السجل</th><th>الحقول المتأثرة</th></tr></thead><tbody>

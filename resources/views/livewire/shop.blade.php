@@ -14,6 +14,7 @@ new class extends Component {
     public ?int $selectedProductId = null;
     public ?int $selectedVariantId = null;
     public int $selectedImageIndex = 0;
+    public array $cardImageIndexes = [];
     public int $modalQuantity = 1;
     public string $currency = 'ج.م';
 
@@ -91,6 +92,44 @@ new class extends Component {
         }
     }
 
+    public function moveProductImage(int $productId, int $delta): void
+    {
+        abort_unless(in_array($delta, [-1, 1], true), 404);
+
+        $product = Product::published()->with('images')->findOrFail($productId);
+        $images = $product->images->pluck('path')->filter()->unique()->values();
+
+        if ($product->image_path && ! $images->contains($product->image_path)) {
+            $images->prepend($product->image_path);
+        }
+
+        if ($images->count() < 2) {
+            return;
+        }
+
+        $currentIndex = $this->cardImageIndexes[$productId] ?? 0;
+        $this->cardImageIndexes[$productId] = ($currentIndex + $delta + $images->count()) % $images->count();
+    }
+
+    public function moveSelectedProductImage(int $delta): void
+    {
+        $product = $this->selectedProduct;
+
+        if (! $product || ! in_array($delta, [-1, 1], true)) {
+            return;
+        }
+
+        $imageCount = $product->images->pluck('path')->filter()->unique()->count();
+
+        if ($product->image_path && ! $product->images->contains('path', $product->image_path)) {
+            $imageCount++;
+        }
+
+        if ($imageCount > 1) {
+            $this->selectedImageIndex = ($this->selectedImageIndex + $delta + $imageCount) % $imageCount;
+        }
+    }
+
     public function switchLocale(string $locale): void
     {
         abort_unless(in_array($locale, ['ar', 'en'], true), 404);
@@ -164,11 +203,24 @@ new class extends Component {
             @else
                 <div class="product-grid">@foreach ($this->products as $product)
                     @php($variant = $product->variants->first())
+                    @php($cardImages = $product->images->pluck('path')->filter()->unique()->values())
+                    @if ($product->image_path && ! $cardImages->contains($product->image_path))
+                        @php($cardImages->prepend($product->image_path))
+                    @endif
+                    @php($cardImageIndex = ($this->cardImageIndexes[$product->id] ?? 0) % max(1, $cardImages->count()))
+                    @php($cardImage = $product->images->firstWhere('path', $cardImages->get($cardImageIndex)))
                     <article class="product-card" wire:key="product-{{ $product->id }}">
-                        <button class="product-image" wire:click="openDetails({{ $product->id }})" aria-label="عرض تفاصيل {{ $product->name_ar }}">
-                            @if ($product->images->first()?->path || $product->image_path)<img src="{{ asset('storage/'.($product->images->first()?->path ?: $product->image_path)) }}" alt="{{ $product->images->first()?->alt_ar ?: ($product->image_alt_ar ?: $product->name_ar) }}" loading="lazy" width="600" height="600">@else<div class="image-placeholder"><span>DON</span><small>PERFUMES</small></div>@endif
-                            <span class="image-overlay">◉ عرض التفاصيل</span>
-                        </button>
+                        <div class="product-image">
+                            <button class="product-image-open" wire:click="openDetails({{ $product->id }})" aria-label="{{ $english ? 'View details for ' : 'عرض تفاصيل ' }}{{ $english ? ($product->name_en ?: $product->name_ar) : $product->name_ar }}">
+                                @if ($cardImages->isNotEmpty())<img src="{{ asset('storage/'.$cardImages[$cardImageIndex]) }}" alt="{{ $cardImage?->alt_ar ?: ($product->image_alt_ar ?: $product->name_ar) }}" loading="lazy" width="600" height="600">@else<div class="image-placeholder"><span>DON</span><small>PERFUMES</small></div>@endif
+                                <span class="image-overlay">◉ {{ $english ? 'View details' : 'عرض التفاصيل' }}</span>
+                            </button>
+                            @if ($cardImages->count() > 1)
+                                <button type="button" class="gallery-arrow gallery-arrow-prev" wire:click.stop="moveProductImage({{ $product->id }}, -1)" aria-label="{{ $english ? 'Previous product image' : 'الصورة السابقة' }}">‹</button>
+                                <span class="gallery-count" aria-live="polite">{{ $cardImageIndex + 1 }} / {{ $cardImages->count() }}</span>
+                                <button type="button" class="gallery-arrow gallery-arrow-next" wire:click.stop="moveProductImage({{ $product->id }}, 1)" aria-label="{{ $english ? 'Next product image' : 'الصورة التالية' }}">›</button>
+                            @endif
+                        </div>
                         <div class="product-content"><div class="product-meta">{{ $english ? ($product->category?->name_en ?: ($product->brand ?: 'Fragrance')) : ($product->category?->name_ar ?: ($product->brand ?: 'عطر فاخر')) }}</div><h3>{{ $english ? ($product->name_en ?: $product->name_ar) : $product->name_ar }}</h3><p>{{ $english ? ($product->short_description_en ?: $product->short_description_ar) : $product->short_description_ar }}</p><div class="product-price">{{ number_format((float) $variant->price, 2) }} <small>{{ $currency }}</small></div>@if ($this->cartQuantity($variant->id))<div class="card-cart-state"><button wire:click="changeQuantity({{ $variant->id }}, -1)" wire:loading.attr="disabled" wire:target="changeQuantity({{ $variant->id }}, -1)" aria-label="{{ $english ? 'Decrease quantity' : 'إنقاص الكمية' }}">−</button><span>{{ $this->cartQuantity($variant->id) }} {{ $english ? 'in cart' : 'في السلة' }}</span><button wire:click="addToCart({{ $variant->id }})" wire:loading.attr="disabled" wire:target="addToCart({{ $variant->id }})" aria-label="{{ $english ? 'Increase quantity' : 'زيادة الكمية' }}">＋</button><button class="remove-line remove-cart-item" wire:click="removeFromCart({{ $variant->id }})" aria-label="{{ $english ? 'Remove from cart' : 'حذف من السلة' }}" title="{{ $english ? 'Remove item' : 'حذف المنتج' }}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6m4-6v6M6 7l1 14h10l1-14M9 7V4h6v3"/></svg></button></div>@else<button class="gold-button" wire:click="addToCart({{ $variant->id }})" wire:loading.attr="disabled" wire:target="addToCart({{ $variant->id }})">＋ <span>{{ $english ? 'Add to cart' : 'أضف للسلة' }}</span></button>@endif</div>
                     </article>
                 @endforeach</div>
@@ -196,7 +248,7 @@ new class extends Component {
                     @endif
                 @endforeach
                 @php($selectedModalImage = $modalImages->get($selectedImageIndex) ?: $modalImages->first())
-                <div class="modal-photo">@if ($selectedModalImage)<img class="modal-main-image" src="{{ asset('storage/'.$selectedModalImage['path']) }}" alt="{{ $selectedModalImage['alt'] }}">@else<div class="image-placeholder"><span>DON</span></div>@endif @if ($modalImages->count() > 1)<div class="modal-thumbnails" aria-label="{{ $english ? 'Product images' : 'صور المنتج' }}">@foreach ($modalImages as $imageIndex => $image)<button type="button" @class(['active' => $selectedImageIndex === $imageIndex]) wire:click="selectProductImage({{ $imageIndex }})" aria-label="{{ $english ? 'Show image' : 'عرض الصورة' }} {{ $imageIndex + 1 }}"><img src="{{ asset('storage/'.$image['path']) }}" alt=""></button>@endforeach</div>@endif</div>
+                <div class="modal-photo">@if ($selectedModalImage)<img class="modal-main-image" src="{{ asset('storage/'.$selectedModalImage['path']) }}" alt="{{ $selectedModalImage['alt'] }}">@else<div class="image-placeholder"><span>DON</span></div>@endif @if ($modalImages->count() > 1)<button type="button" class="gallery-arrow modal-gallery-prev" wire:click="moveSelectedProductImage(-1)" aria-label="{{ $english ? 'Previous product image' : 'الصورة السابقة' }}">‹</button><button type="button" class="gallery-arrow modal-gallery-next" wire:click="moveSelectedProductImage(1)" aria-label="{{ $english ? 'Next product image' : 'الصورة التالية' }}">›</button><div class="modal-thumbnails" aria-label="{{ $english ? 'Product images' : 'صور المنتج' }}">@foreach ($modalImages as $imageIndex => $image)<button type="button" @class(['active' => $selectedImageIndex === $imageIndex]) wire:click="selectProductImage({{ $imageIndex }})" aria-label="{{ $english ? 'Show image' : 'عرض الصورة' }} {{ $imageIndex + 1 }}"><img src="{{ asset('storage/'.$image['path']) }}" alt=""></button>@endforeach</div>@endif</div>
                 <div class="modal-info"><span class="eyebrow">{{ $english ? ($selectedProduct->category?->name_en ?: $selectedProduct->brand) : ($selectedProduct->category?->name_ar ?: $selectedProduct->brand) }}</span><h2 id="product-modal-title">{{ $english ? ($selectedProduct->name_en ?: $selectedProduct->name_ar) : $selectedProduct->name_ar }}</h2><p>{{ $english ? ($selectedProduct->description_en ?: $selectedProduct->short_description_en ?: $selectedProduct->description_ar) : ($selectedProduct->description_ar ?: $selectedProduct->short_description_ar) }}</p>
                     <label class="field-label" for="variant-select">{{ $english ? 'Size or format' : 'الحجم أو النوع' }}</label><select id="variant-select" wire:model.live="selectedVariantId">@foreach ($selectedProduct->variants as $variant)<option value="{{ $variant->id }}">{{ $english ? ($variant->label_en ?: $variant->label_ar) : $variant->label_ar }} — {{ number_format((float) $variant->price, 2) }} {{ $currency }}</option>@endforeach</select>
                     @php($chosenVariant = $selectedProduct->variants->firstWhere('id', (int) $selectedVariantId) ?: $selectedProduct->variants->first())
